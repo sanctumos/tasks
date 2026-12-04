@@ -16,6 +16,8 @@
         position: 'bottom-right',
         theme: 'light',
         title: 'Chat with us',
+        uiLabel: 'Ask Q',
+        avatarUrl: '/q-bridge/widget/assets/icons/q-vernal.png',
         chatterUsername: '',
         primaryColor: '#007bff',
         greeting: 'Hello! How can I help you today?',
@@ -30,6 +32,26 @@
         pollIntervalIdleMs: 12000,
         pollIntervalHiddenMs: 45000
     };
+
+    function companionAvatarUrl() {
+        const url = (config.avatarUrl || '').trim();
+        return url || '/q-bridge/widget/assets/icons/q-vernal.png';
+    }
+
+    function companionAvatarAlt() {
+        return (config.title || config.uiLabel || 'Companion').trim() || 'Companion';
+    }
+
+    function companionUiLabel() {
+        return (config.uiLabel || config.title || 'Ask Q').trim() || 'Ask Q';
+    }
+
+    function companionAvatarImgHtml(size) {
+        const px = size || 32;
+        const src = companionAvatarUrl().replace(/"/g, '');
+        const alt = companionAvatarAlt().replace(/"/g, '&quot;');
+        return '<img src="' + src + '" alt="' + alt + '" width="' + px + '" height="' + px + '">';
+    }
 
     // Widget state
     let state = {
@@ -52,7 +74,7 @@
         pollErrorShown: false
     };
 
-    // Widget HTML template
+    // Widget HTML template (avatars filled after config merge in createWidget)
     const widgetTemplate = `
         <div class="sanctum-chat-widget" data-position="${config.position}" data-theme="${config.theme}">
             <!-- Chat Window (above bubble in layout) -->
@@ -73,7 +95,7 @@
                 <!-- Chat Messages -->
                 <div class="sanctum-chat-messages" id="sanctum-chat-messages">
                     <div class="sanctum-message">
-                        <div class="sanctum-message-avatar sanctum-message-avatar--photo"><img src="/q-bridge/widget/assets/icons/q-vernal.png" alt="Q. Vernal" width="32" height="32"></div>
+                        <div class="sanctum-message-avatar sanctum-message-avatar--photo" data-companion-avatar="32"></div>
                         <div class="sanctum-message-content">
                             ${config.greeting}
                             <div class="sanctum-message-time">${new Date().toLocaleTimeString()}</div>
@@ -99,7 +121,7 @@
 
             <!-- Chat Bubble — always bottom-right anchor -->
             <div class="sanctum-chat-bubble" id="sanctum-chat-bubble">
-                <img class="sanctum-chat-bubble-photo" src="/q-bridge/widget/assets/icons/q-vernal.png" alt="Q. Vernal" width="56" height="56">
+                <span data-companion-avatar="56"></span>
                 <div class="notification-badge sanctum-hidden" id="sanctum-notification-badge">0</div>
             </div>
         </div>
@@ -246,7 +268,7 @@
         formatRequestError(error, response, body) {
             if (response && response.status === 429) {
                 const retry = body && body.retry_after ? Math.ceil(body.retry_after / 60) : 60;
-                return 'Ask Q is temporarily busy (rate limit). Wait about ' + retry + ' min and refresh the page.';
+                return companionUiLabel() + ' is temporarily busy (rate limit). Wait about ' + retry + ' min and refresh the page.';
             }
             if (response && response.status === 401) {
                 return 'Tasks session expired. Refresh the page and log in again.';
@@ -501,7 +523,7 @@
                     return true;
                 }
                 console.warn('Ask Q: could not resolve user session', err);
-                state.sessionBootstrapError = err.message || 'Could not start Ask Q session';
+                state.sessionBootstrapError = err.message || ('Could not start ' + companionUiLabel() + ' session');
             }
             return false;
         },
@@ -524,6 +546,21 @@
     // UI management
     const ui = {
         // Initialize UI
+        applyCompanionAvatars(root) {
+            const scope = root || document;
+            Array.from(scope.querySelectorAll('[data-companion-avatar]')).forEach((el) => {
+                const size = parseInt(el.getAttribute('data-companion-avatar') || '32', 10) || 32;
+                if (size >= 56) {
+                    el.outerHTML = '<img class="sanctum-chat-bubble-photo" src="'
+                        + companionAvatarUrl().replace(/"/g, '')
+                        + '" alt="' + companionAvatarAlt().replace(/"/g, '&quot;')
+                        + '" width="' + size + '" height="' + size + '">';
+                } else {
+                    el.innerHTML = companionAvatarImgHtml(size);
+                }
+            });
+        },
+
         init() {
             // Insert widget HTML
             document.body.insertAdjacentHTML('beforeend', widgetTemplate);
@@ -542,6 +579,8 @@
                 notificationBadge: document.getElementById('sanctum-notification-badge'),
                 composerChips: document.getElementById('sanctum-composer-chips')
             };
+
+            this.applyCompanionAvatars(this.elements.widget);
 
             if (typeof window.ComposerPasteManager !== 'undefined' && this.elements.input && this.elements.composerChips) {
                 state.composer = new window.ComposerPasteManager({
@@ -789,7 +828,7 @@
                 const ok = await api.ensureActiveSession(false);
                 if (!ok) {
                     const msg = state.sessionBootstrapError
-                        || 'Could not connect Ask Q. Refresh the page or wait a minute and try again.';
+                        || ('Could not connect ' + companionUiLabel() + '. Refresh the page or wait a minute and try again.');
                     this.addMessage(msg, 'error');
                     return;
                 }
@@ -889,7 +928,7 @@
             messageDiv.className = 'sanctum-message';
             const avatar = document.createElement('div');
             avatar.className = 'sanctum-message-avatar sanctum-message-avatar--photo';
-            avatar.innerHTML = '<img src="/q-bridge/widget/assets/icons/q-vernal.png" alt="Q. Vernal" width="32" height="32">';
+            avatar.innerHTML = companionAvatarImgHtml(32);
             const messageContent = document.createElement('div');
             messageContent.className = 'sanctum-message-content';
             const body = document.createElement('div');
@@ -990,7 +1029,7 @@
                 avatar.textContent = chatter ? chatter.charAt(0).toUpperCase() : 'U';
             } else {
                 avatar.classList.add('sanctum-message-avatar--photo');
-                avatar.innerHTML = '<img src="/q-bridge/widget/assets/icons/q-vernal.png" alt="Q. Vernal" width="32" height="32">';
+                avatar.innerHTML = companionAvatarImgHtml(32);
             }
             
             const messageContent = document.createElement('div');
@@ -1262,7 +1301,8 @@
                         state.pollErrorShown = true;
                         const mins = Math.max(1, Math.ceil(retrySec / 60));
                         this.addMessage(
-                            'Ask Q is rate-limited on updates — still waiting for Q. Retrying in ~'
+                            companionUiLabel() + ' is rate-limited on updates — still waiting for '
+                            + companionAvatarAlt() + '. Retrying in ~'
                             + mins + ' min (refreshing the page also helps).',
                             'error'
                         );
@@ -1425,7 +1465,7 @@
             if (state.isInitialized) {
                 ui.elements.messages.innerHTML = `
                     <div class="sanctum-message">
-                        <div class="sanctum-message-avatar sanctum-message-avatar--photo"><img src="/q-bridge/widget/assets/icons/q-vernal.png" alt="Q. Vernal" width="32" height="32"></div>
+                        <div class="sanctum-message-avatar sanctum-message-avatar--photo">${companionAvatarImgHtml(32)}</div>
                         <div class="sanctum-message-content">
                             Chat cleared. How can I help you?
                             <div class="sanctum-message-time">${utils.formatTime(new Date())}</div>

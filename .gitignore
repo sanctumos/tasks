@@ -36,6 +36,10 @@ Thumbs.db
 public/uploads/task-assets/**/*
 !public/uploads/task-assets/.gitkeep
 
+# Companion avatar uploads (per-instance branding; deploy-preserved)
+public/uploads/q-bridge/**
+!public/uploads/q-bridge/.gitignore
+
 # Playwright design-smoke screenshot output (regenerate locally)
 tools/design-smoke/output/
 

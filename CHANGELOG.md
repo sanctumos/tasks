@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Companion branding is per-instance** — Ask Q connection settings now include `ui_label` and `avatar_url` (plus optional avatar upload to `public/uploads/q-bridge/`). Defaults remain **Ask Q** / **Q. Vernal** / `q-vernal.png` for DSC; Centa (and other hosts) can set Vera without forking the widget. Clean-conversation greeting already used `agent_label`; the bubble + message avatars now follow `avatar_url`.
+
 - **SMCP plugin v0.5.0 — MCP compliance + document concurrency** — `--describe` emits `action: store_true|store_false` for flag-style booleans (GitHub #51). `get-task` exposes positive `--include-relations` (GitHub #48). `search-tasks` accepts `project_id` (GitHub #49). `bulk-update-tasks` help documents CLI array vs HTTP `{"updates":[...]}` (GitHub #50). `update-document` supports `--expected-updated-at` / API `expected_updated_at` with **409** `document.conflict` (GitHub #53). Document GET/update map SQLite busy to structured **503** `db.busy` (GitHub #52). Completes document/todo-list MCP parity ask (GitHub #54) on top of v0.4.0 workflow routes.
 
 - **Q Vernal prod on moya (223)** — Migrated from lettatest per Monday migration runbook: `.af` import (**257** messages), SMCP **49** tools, broca-q cutover, E2E smoke **"Q Vernal online."** Scripts under `tools/q_moya_migration/`, `moya-install-q-smcp.sh`, `moya_attach_q_smcp.py`, `moya-start-q-broca.sh`. Target agent **`agent-64e52a67-537a-4def-8402-d4bdccc47395`**.

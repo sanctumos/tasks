@@ -19,17 +19,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$isAdmin) {
         $askq_error = 'Admin role required.';
     } elseif ($action === 'save_ask_q_connection') {
-        $result = q_bridge_save_connection_config([
-            'enabled' => !empty($_POST['ask_q_enabled']),
-            'sanctum_url' => $_POST['sanctum_url'] ?? '',
-            'agent_id' => $_POST['agent_id'] ?? '',
-            'agent_label' => $_POST['agent_label'] ?? '',
-        ], (int)$currentUser['id']);
-        if ($result['success']) {
-            $askq_success = 'Ask Q connection saved.';
-            $conn = $result['config'] ?? q_bridge_get_connection_config();
-        } else {
-            $askq_error = $result['error'] ?? 'Could not save connection settings.';
+        $avatarUrl = (string)($_POST['avatar_url'] ?? '');
+        if (!empty($_FILES['avatar_file']) && (int)($_FILES['avatar_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $uploaded = q_bridge_store_companion_avatar_upload($_FILES['avatar_file']);
+            if (empty($uploaded['success'])) {
+                $askq_error = $uploaded['error'] ?? 'Could not upload avatar.';
+            } else {
+                $avatarUrl = (string)$uploaded['avatar_url'];
+            }
+        }
+        if ($askq_error === null) {
+            $result = q_bridge_save_connection_config([
+                'enabled' => !empty($_POST['ask_q_enabled']),
+                'sanctum_url' => $_POST['sanctum_url'] ?? '',
+                'agent_id' => $_POST['agent_id'] ?? '',
+                'agent_label' => $_POST['agent_label'] ?? '',
+                'ui_label' => $_POST['ui_label'] ?? '',
+                'avatar_url' => $avatarUrl,
+            ], (int)$currentUser['id']);
+            if ($result['success']) {
+                $askq_success = 'Companion connection saved.';
+                $conn = $result['config'] ?? q_bridge_get_connection_config();
+            } else {
+                $askq_error = $result['error'] ?? 'Could not save connection settings.';
+            }
         }
     } elseif ($action === 'save_ask_q_limits') {
         $result = q_bridge_save_rate_limit_config([
@@ -59,23 +72,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="alert alert-success"><i class="bi bi-check-circle-fill me-1"></i><?= htmlspecialchars($askq_success) ?></div>
 <?php endif; ?>
 
+<?php
+$settingsUiLabel = trim((string)($conn['ui_label'] ?? '')) !== ''
+    ? (string)$conn['ui_label']
+    : Q_BRIDGE_DEFAULT_UI_LABEL;
+?>
 <div class="surface surface-pad mb-3">
-    <div class="section-title"><i class="bi bi-plug"></i> Ask Q connection</div>
+    <div class="section-title"><i class="bi bi-plug"></i> Companion connection</div>
     <p class="fine-print mb-3">
-        Turn Ask Q on or off for this Tasks install, and record which Sanctum host and Letta agent
-        Broca should serve. The chat bubble only appears when Ask Q is enabled.
+        Turn the in-app companion chat on or off for this Tasks install, and record which Sanctum host and Letta agent
+        Broca should serve. The chat bubble only appears when the companion is enabled.
         Broca on that Sanctum must poll <code><?= htmlspecialchars((isset($_SERVER['HTTP_HOST']) ? ('https://' . $_SERVER['HTTP_HOST']) : '') . '/q-bridge/') ?></code>
-        with this instance’s poll API key — it will not talk to another Tasks host’s Q.
+        with this instance’s poll API key — it will not talk to another Tasks host’s companion.
+        Display name, UI label, and avatar are per-instance so Centa can run Vera while the DSC default stays Q.
     </p>
 
-    <form method="post" action="/admin/settings.php?tab=ask-q" style="max-width: 560px;">
+    <form method="post" action="/admin/settings.php?tab=ask-q" enctype="multipart/form-data" style="max-width: 560px;">
         <?= csrfInputField() ?>
         <input type="hidden" name="settings_action" value="save_ask_q_connection">
 
         <div class="form-check form-switch mb-3">
             <input class="form-check-input" type="checkbox" role="switch" name="ask_q_enabled" id="ask_q_enabled" value="1"
                 <?= !empty($conn['enabled']) ? 'checked' : '' ?>>
-            <label class="form-check-label" for="ask_q_enabled">Enable Ask Q on this instance</label>
+            <label class="form-check-label" for="ask_q_enabled">Enable companion chat on this instance</label>
         </div>
 
         <div class="mb-3">
@@ -92,15 +111,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 placeholder="agent-…"
                 value="<?= htmlspecialchars((string)($conn['agent_id'] ?? '')) ?>"
                 autocomplete="off" spellcheck="false">
-            <div class="form-text">Letta agent id Broca should use for this instance’s Ask Q.</div>
+            <div class="form-text">Letta agent id Broca should use for this instance’s companion chat.</div>
         </div>
 
         <div class="mb-3">
             <label class="form-label" for="agent_label">Agent display name</label>
             <input class="form-control" type="text" name="agent_label" id="agent_label"
                 placeholder="Q. Vernal"
-                value="<?= htmlspecialchars((string)($conn['agent_label'] ?? 'Q. Vernal')) ?>">
-            <div class="form-text">Shown in the chat bubble title.</div>
+                value="<?= htmlspecialchars((string)($conn['agent_label'] ?? Q_BRIDGE_DEFAULT_AGENT_LABEL)) ?>">
+            <div class="form-text">Shown in the chat title and clean-conversation intro (“Hi — I’m …”).</div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="ui_label">Product UI label</label>
+            <input class="form-control" type="text" name="ui_label" id="ui_label"
+                placeholder="Ask Q"
+                value="<?= htmlspecialchars($settingsUiLabel) ?>">
+            <div class="form-text">Short product name used in busy/error copy (e.g. Ask Q or Ask Vera).</div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="avatar_url">Avatar URL</label>
+            <input class="form-control" type="text" name="avatar_url" id="avatar_url"
+                placeholder="/q-bridge/widget/assets/icons/q-vernal.png"
+                value="<?= htmlspecialchars((string)($conn['avatar_url'] ?? Q_BRIDGE_DEFAULT_AVATAR_URL)) ?>"
+                autocomplete="off" spellcheck="false">
+            <div class="form-text">Root-relative path or https URL for the bubble + message avatar.</div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="avatar_file">Or upload avatar</label>
+            <input class="form-control" type="file" name="avatar_file" id="avatar_file"
+                accept="image/png,image/jpeg,image/webp,image/gif">
+            <div class="form-text">Saved under <code>/uploads/q-bridge/</code> (kept across deploys) and becomes the avatar URL.</div>
         </div>
 
         <button type="submit" class="btn btn-primary">Save connection</button>

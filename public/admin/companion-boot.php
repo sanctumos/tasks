@@ -19,7 +19,17 @@ if (!q_bridge_is_ui_enabled()) {
 $conn = q_bridge_get_connection_config();
 $qTitle = trim((string)($conn['agent_label'] ?? '')) !== ''
     ? (string)$conn['agent_label']
-    : 'Q. Vernal';
+    : Q_BRIDGE_DEFAULT_AGENT_LABEL;
+$qUiLabel = trim((string)($conn['ui_label'] ?? '')) !== ''
+    ? (string)$conn['ui_label']
+    : Q_BRIDGE_DEFAULT_UI_LABEL;
+$qAvatar = trim((string)($conn['avatar_url'] ?? '')) !== ''
+    ? (string)$conn['avatar_url']
+    : Q_BRIDGE_DEFAULT_AVATAR_URL;
+$brandShort = $qTitle;
+if (preg_match('/^([^\s.]+)/u', $qTitle, $m)) {
+    $brandShort = $m[1];
+}
 $layoutUser = getCurrentUser();
 $pageContext = $layoutUser
     ? q_bridge_enrich_page_context(q_bridge_detect_admin_page_context(), $layoutUser)
@@ -29,6 +39,10 @@ $boot = [
     'apiBase' => '/q-bridge/api/v1/',
     'csrfToken' => getCsrfToken(),
     'theme' => 'dark',
+    'title' => $qTitle,
+    'uiLabel' => $qUiLabel,
+    'brandName' => $brandShort,
+    'avatarUrl' => $qAvatar,
     'greeting' => 'Hi — I\'m ' . $qTitle . '. This is the fullscreen companion shell.',
     'pageContext' => $pageContext,
 ];

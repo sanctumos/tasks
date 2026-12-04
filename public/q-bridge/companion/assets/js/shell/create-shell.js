@@ -18,21 +18,23 @@ export async function createShell(config) {
   if (!root) throw new Error('mount missing');
   const lifecycle = createLifecycle('companion');
   const store = createStateStore({ lifecycle: 'started', session: 'booting' });
+  const brandName = String(config.brandName || config.title || 'Q').trim() || 'Q';
+  const brandEsc = escapeText(brandName);
 
   root.innerHTML = `
     <div class="companion-shell" data-theme="${escapeText(config.theme || 'light')}">
       <header class="companion-header" data-chrome-panel hidden>
-        <div class="companion-brand">Q</div>
+        <div class="companion-brand">${brandEsc}</div>
         <button type="button" class="companion-chrome-hide" aria-label="Hide chrome">Hide</button>
       </header>
       <div class="companion-layout">
-        <main class="companion-chat" aria-label="Conversation with Q">
+        <main class="companion-chat" aria-label="Conversation with ${brandEsc}">
           <div class="companion-status" id="companion-status" aria-live="polite"></div>
           <div class="companion-messages" id="companion-messages" role="log" aria-relevant="additions"></div>
           <form class="companion-composer" id="companion-composer">
             <div class="sanctum-composer-chips sanctum-hidden" id="companion-composer-chips" aria-live="polite"></div>
             <label class="visually-hidden" for="companion-input">Message</label>
-            <textarea id="companion-input" rows="1" placeholder="Message Q…"></textarea>
+            <textarea id="companion-input" rows="1" placeholder="Message ${brandEsc}…"></textarea>
             <button type="submit" id="companion-send" disabled>Send</button>
           </form>
         </main>
@@ -44,7 +46,7 @@ export async function createShell(config) {
           <div id="sanctum-canvas-root"></div>
         </section>
       </div>
-      <button type="button" class="companion-summon" id="companion-summon" aria-label="Show companion controls">Q</button>
+      <button type="button" class="companion-summon" id="companion-summon" aria-label="Show companion controls">${brandEsc}</button>
     </div>
   `;
 
@@ -170,7 +172,10 @@ export async function createShell(config) {
       const rows = (hist && (hist.messages || hist.history || hist.items)) || [];
       messages.clear();
       if (!rows.length) {
-        messages.append({ role: 'system', text: config.greeting || 'Hello — ask Q anything.' });
+        messages.append({
+          role: 'system',
+          text: config.greeting || ('Hi — I\'m ' + brandName + '. Ask me anything about your tasks.')
+        });
       } else {
         for (const row of rows) {
           const role = row.role || (row.response != null ? 'assistant' : 'user');
